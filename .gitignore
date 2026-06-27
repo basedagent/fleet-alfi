@@ -1,0 +1,9 @@
+# Secrets
+.env
+*.key
+*.pem
+token*
+# Build
+__pycache__/
+*.pyc
+.DS_Store

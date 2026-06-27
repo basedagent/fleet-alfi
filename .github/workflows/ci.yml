@@ -1,0 +1,73 @@
+name: Fleet Profile CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    name: Validate profile config & skills
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install validation deps
+        run: pip install pyyaml jsonschema
+      - name: Validate config.yaml schema
+        run: |
+          python3 - <<'PY'
+          import yaml, json, sys
+          from pathlib import Path
+          cfg = Path("config/profile.yaml")
+          if not cfg.exists():
+              print("profile.yaml missing"); sys.exit(1)
+          data = yaml.safe_load(cfg.read_text())
+          required = ["profile", "model", "role"]
+          missing = [k for k in required if k not in data]
+          if missing:
+              print(f"Missing keys: {missing}"); sys.exit(1)
+          print(f"✓ profile={data['profile']} model={data['model']} role={data.get('role','?')}")
+          PY
+      - name: Validate skill frontmatter
+        run: |
+          python3 - <<'PY'
+          import re, sys
+          from pathlib import Path
+          skills_dir = Path("skills")
+          if not skills_dir.exists():
+              print("No skills directory"); sys.exit(0)
+          errors = 0
+          for sf in skills_dir.rglob("SKILL.md"):
+              txt = sf.read_text()
+              m = re.match(r"^---\n(.*?)\n---", txt, re.DOTALL)
+              if not m:
+                  print(f"✗ {sf}: missing frontmatter"); errors += 1; continue
+              fm = m.group(1)
+              if "name:" not in fm or "description:" not in fm:
+                  print(f"✗ {sf}: frontmatter missing name/description"); errors += 1
+              else:
+                  print(f"✓ {sf}")
+          sys.exit(1 if errors else 0)
+          PY
+      - name: Lint shell scripts
+        run: |
+          if [ -d scripts ]; then
+            find scripts -name "*.sh" -exec bash -n {} \;
+          fi
+
+  sync:
+    name: Sync skills to profile
+    needs: validate
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Notify sync ready
+        run: |
+          echo "Profile ${{ github.event.repository.name }} skills ready for sync."
+          echo "Run: hermes -p ${{ github.event.repository.name }} skills sync"

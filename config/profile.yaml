@@ -1,0 +1,16 @@
+profile: alfi
+model: z-ai/glm-5.2
+role: Compute
+machine: spark-3080 (Tailscale 100.113.233.63)
+tailscale_ip: Tailscale 100.113.233.63
+toolsets:
+  - terminal
+  - file
+  - web
+  - memory
+  - skills
+duties:
+  - vLLM serving
+  - Qwen inference
+  - TutorAgents
+  - GPU workload management
